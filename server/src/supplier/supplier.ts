@@ -1,0 +1,206 @@
+import {
+  ElectricalResistance,
+  ElectricCurrent,
+  Energy,
+  Temperature,
+  Time,
+  Voltage,
+} from 'safe-units';
+import type {BatteryHealth, BatteryState} from '../../../shared/battery.js';
+
+interface MeasuringTypes {
+  Temperature: Temperature;
+  Voltage: Voltage;
+  Current: ElectricCurrent;
+  Resistance: ElectricalResistance;
+  EffectiveCapacity: Energy;
+  StateOfCharge: Energy;
+  State: BatteryState;
+  Health: BatteryHealth | number;
+}
+
+interface BatteryDataTypes {
+  BatteryManufacturer: string;
+  Name: string;
+  Age: Time;
+  Cycles: number;
+  Capacity: Energy;
+}
+
+export type UsageRecordingCapabilities =
+  | keyof MeasuringTypes
+  | 'MinimumVoltage'
+  | 'MaximumVoltage'
+  | 'MinimumCurrent'
+  | 'MaximumCurrent'
+  | 'MinimumResistance'
+  | 'MaximumResistance'
+  | 'DischargeTime';
+
+export interface UsageRecording {
+  temperature?: Record<number, Temperature>;
+  voltage?: Record<number, Voltage>;
+  current?: Record<number, ElectricCurrent>;
+  resistance?: Record<number, ElectricalResistance>;
+  effectiveCapacity?: Record<number, Energy>;
+  stateOfCharge?: Record<number, Energy>;
+  state?: Record<number, BatteryState>;
+  health?: Record<number, BatteryHealth | number>;
+  minimumVoltage?: Voltage;
+  maximumVoltage?: Voltage;
+  minimumCurrent?: ElectricCurrent;
+  maximumCurrent?: ElectricCurrent;
+  minimumResistance?: ElectricalResistance;
+  maximumResistance?: ElectricalResistance;
+  dischargeTime?: Time;
+}
+
+type Promisable<T> = T | PromiseLike<T>;
+export type GetterById<T> = (id: number) => Promisable<T>;
+export type CallerById = (id: number) => Promisable<void>;
+export type SetterById<T> = (id: number, value: T) => Promisable<void>;
+export type ConnectionSubscriber = (listener: ConnectionListener) => void;
+export type ConnectionListener = (
+  id: number,
+  connected: boolean,
+) => Promisable<void>;
+export type Accessor<T> = {
+  getter: GetterById<T>;
+  setter?: SetterById<T>;
+};
+
+export class BatterySupplierBuilder {
+  private readonly refresher: () => Promise<void>;
+
+  private readonly measurers: {
+    [K in keyof MeasuringTypes]?: GetterById<MeasuringTypes[K]>;
+  };
+  private readonly data: {
+    [K in keyof BatteryDataTypes]?: Accessor<BatteryDataTypes[K]>;
+  };
+
+  private usage?: {
+    recorded: ReadonlySet<UsageRecordingCapabilities>;
+    getter: GetterById<UsageRecording>;
+  };
+  private connectionSubscriber?: ConnectionSubscriber;
+  private tracker?: GetterById<string | undefined>;
+  private resseter?: CallerById;
+
+  public constructor(refresher: () => Promise<void>) {
+    this.refresher = refresher;
+    this.measurers = {};
+    this.data = {};
+  }
+
+  public temperature(getter: GetterById<Temperature>): this {
+    this.measurers.Temperature = getter;
+
+    return this;
+  }
+
+  public voltage(getter: GetterById<Voltage>): this {
+    this.measurers.Voltage = getter;
+
+    return this;
+  }
+
+  public current(getter: GetterById<ElectricCurrent>): this {
+    this.measurers.Current = getter;
+
+    return this;
+  }
+
+  public resistance(getter: GetterById<ElectricalResistance>): this {
+    this.measurers.Resistance = getter;
+
+    return this;
+  }
+
+  public effectiveCapacity(getter: GetterById<Energy>): this {
+    this.measurers.EffectiveCapacity = getter;
+
+    return this;
+  }
+
+  public stateOfCharge(getter: GetterById<Energy>): this {
+    this.measurers.StateOfCharge = getter;
+
+    return this;
+  }
+
+  public state(getter: GetterById<BatteryState>): this {
+    this.measurers.State = getter;
+
+    return this;
+  }
+
+  public health(getter: GetterById<BatteryHealth | number>): this {
+    this.measurers.Health = getter;
+
+    return this;
+  }
+
+  public connection(subscriber: ConnectionSubscriber): this {
+    this.connectionSubscriber = subscriber;
+
+    return this;
+  }
+
+  public tracking(getter: GetterById<string | undefined>): this {
+    this.tracker = getter;
+
+    return this;
+  }
+
+  public batteryManufacturer(
+    getter: GetterById<string>,
+    setter?: SetterById<string>,
+  ): this {
+    this.data.BatteryManufacturer = {getter, setter};
+
+    return this;
+  }
+
+  public name(getter: GetterById<string>, setter?: SetterById<string>): this {
+    this.data.Name = {getter, setter};
+
+    return this;
+  }
+
+  public age(getter: GetterById<Time>, setter?: SetterById<Time>): this {
+    this.data.Age = {getter, setter};
+
+    return this;
+  }
+
+  public cycles(getter: GetterById<number>, setter?: SetterById<number>): this {
+    this.data.Cycles = {getter, setter};
+
+    return this;
+  }
+
+  public capacity(
+    getter: GetterById<Energy>,
+    setter?: SetterById<Energy>,
+  ): this {
+    this.data.Capacity = {getter, setter};
+
+    return this;
+  }
+
+  public reset(caller: CallerById): this {
+    this.resseter = caller;
+
+    return this;
+  }
+
+  public usageRecording(
+    recorded: ReadonlySet<UsageRecordingCapabilities>,
+    getter: GetterById<UsageRecording>,
+  ): this {
+    this.usage = {recorded, getter};
+
+    return this;
+  }
+}
