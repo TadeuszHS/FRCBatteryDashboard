@@ -85,7 +85,7 @@ export class BatterySupplierBuilder {
   };
   private connectionSubscriber?: ConnectionSubscriber;
   private tracker?: GetterById<string | undefined>;
-  private resseter?: CallerById;
+  private resetter?: CallerById;
 
   public constructor(refresher: () => Promise<void>) {
     this.refresher = refresher;
@@ -190,7 +190,7 @@ export class BatterySupplierBuilder {
   }
 
   public reset(caller: CallerById): this {
-    this.resseter = caller;
+    this.resetter = caller;
 
     return this;
   }
@@ -204,16 +204,31 @@ export class BatterySupplierBuilder {
     return this;
   }
 
-  public build(): BatterySupplier {
-    return {
-      refresher: this.refresher,
-      measurers: this.measurers,
-      data: this.data,
-      usage: this.usage,
-      connectionSubscriber: this.connectionSubscriber,
-      tracker: this.tracker,
-      resseter: this.resseter,
-    };
+  public build(): [BatterySupplier, BatterySupplierCapabilities] {
+    return [
+      {
+        refresher: this.refresher,
+        measurers: {...this.measurers},
+        data: {...this.data},
+        usage: this.usage,
+        connectionSubscriber: this.connectionSubscriber,
+        tracker: this.tracker,
+        resseter: this.resetter,
+      },
+      {
+        measurers: Object.keys(this.measurers) as (keyof MeasuringTypes)[],
+        data: (Object.keys(this.data) as (keyof BatteryDataTypes)[]).map(
+          capability => ({
+            capability,
+            configurable: this.data[capability]?.setter !== undefined,
+          }),
+        ),
+        usage: [...(this.usage?.recorded ?? [])],
+        connection: this.connectionSubscriber !== undefined,
+        tracker: this.tracker !== undefined,
+        resetter: this.resetter !== undefined,
+      },
+    ];
   }
 }
 
@@ -235,10 +250,10 @@ export interface BatterySupplier {
 }
 
 export interface BatterySupplierCapabilities {
-  measuring: (keyof MeasuringTypes)[];
+  measurers: (keyof MeasuringTypes)[];
   data: {capability: keyof BatteryDataTypes; configurable: boolean}[];
   usage: UsageRecordingCapabilities[];
   connection: boolean;
-  tracking: boolean;
-  reset: boolean;
+  tracker: boolean;
+  resetter: boolean;
 }
