@@ -6,7 +6,7 @@ import {
   Time,
   Voltage,
 } from 'safe-units';
-import type {BatteryHealth, BatteryState} from '../../../shared/battery.js';
+import type {BatteryHealth, BatteryState} from '../../../shared/battery.d.ts';
 
 interface MeasuringTypes {
   Temperature: Temperature;
@@ -203,4 +203,42 @@ export class BatterySupplierBuilder {
 
     return this;
   }
+
+  public build(): BatterySupplier {
+    return {
+      refresher: this.refresher,
+      measurers: this.measurers,
+      data: this.data,
+      usage: this.usage,
+      connectionSubscriber: this.connectionSubscriber,
+      tracker: this.tracker,
+      resseter: this.resseter,
+    };
+  }
+}
+
+export interface BatterySupplier {
+  refresher: () => Promise<void>;
+  measurers: {
+    [K in keyof MeasuringTypes]?: GetterById<MeasuringTypes[K]>;
+  };
+  data: {
+    [K in keyof BatteryDataTypes]?: Accessor<BatteryDataTypes[K]>;
+  };
+  usage?: {
+    recorded: ReadonlySet<UsageRecordingCapabilities>;
+    getter: GetterById<UsageRecording>;
+  };
+  connectionSubscriber?: ConnectionSubscriber;
+  tracker?: GetterById<string | undefined>;
+  resseter?: CallerById;
+}
+
+export interface BatterySupplierCapabilities {
+  measuring: (keyof MeasuringTypes)[];
+  data: {capability: keyof BatteryDataTypes; configurable: boolean}[];
+  usage: UsageRecordingCapabilities[];
+  connection: boolean;
+  tracking: boolean;
+  reset: boolean;
 }
