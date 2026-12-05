@@ -22,5 +22,8 @@
     "gts": "7.0.0",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3"
+  },
+  "dependencies": {
+    "safe-units": "^2.0.1"
   }
 }
