@@ -7,6 +7,7 @@ import {
   Voltage,
 } from 'safe-units';
 import type {BatteryHealth, BatteryState} from '../../../shared/battery.d.ts';
+import type {UUID} from 'crypto';
 
 interface MeasuringTypes {
   Temperature: Temperature;
@@ -19,7 +20,7 @@ interface MeasuringTypes {
   Health: BatteryHealth | number;
 }
 
-type MeasuringCapabilities = keyof MeasuringTypes;
+export type MeasuringCapabilities = keyof MeasuringTypes;
 
 interface BatteryDataTypes {
   BatteryManufacturer: string;
@@ -29,7 +30,7 @@ interface BatteryDataTypes {
   Capacity: Energy;
 }
 
-type DataCapabilities = keyof BatteryDataTypes;
+export type DataCapabilities = keyof BatteryDataTypes;
 
 export type UsageRecordingCapabilities =
   | MeasuringCapabilities
@@ -261,3 +262,49 @@ export interface BatterySupplierCapabilities {
   tracker: boolean;
   resetter: boolean;
 }
+
+export type Gettable =
+  | MeasuringCapabilities
+  | DataCapabilities
+  | 'Connected'
+  | 'UsageRecording'
+  | 'Capabilities'
+  | 'SupplierInfo'
+  | Gettable[];
+
+export type Settable = DataCapabilities;
+export type SetRequest = {what: Settable; value: unknown};
+
+export type NotificationLevel = 'Info' | 'Warning' | 'Error';
+
+type UniqueIdentifier = {uid: UUID};
+type ResponseUniqueIdentifier = {respondingToUid: UUID};
+type SupplierRequestById = {id: number};
+
+export type SupplierRequest =
+  | ({kind: 'Refresh'} & UniqueIdentifier)
+  | ({
+      kind: 'Get';
+      what: Gettable;
+    } & SupplierRequestById &
+      UniqueIdentifier)
+  | ({kind: 'Set'; request: SetRequest[]} & SupplierRequestById &
+      UniqueIdentifier)
+  | (({kind: 'Reset'} & SupplierRequestById) & UniqueIdentifier);
+
+export type SupplierResponse =
+  | ({kind: 'Ok'} & UniqueIdentifier & ResponseUniqueIdentifier)
+  | ({kind: 'Response'; value: unknown} & UniqueIdentifier &
+      ResponseUniqueIdentifier)
+  | ({kind: 'Error'; message: string} & UniqueIdentifier &
+      ResponseUniqueIdentifier);
+
+export type SupplierNotify =
+  | ({kind: 'BatteryIdentify'; id: number} & UniqueIdentifier &
+      ResponseUniqueIdentifier)
+  | ({
+      kind: 'Message';
+      message: string;
+      level: NotificationLevel;
+    } & UniqueIdentifier &
+      ResponseUniqueIdentifier);
