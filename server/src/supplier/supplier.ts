@@ -19,6 +19,8 @@ interface MeasuringTypes {
   Health: BatteryHealth | number;
 }
 
+type MeasuringCapabilities = keyof MeasuringTypes;
+
 interface BatteryDataTypes {
   BatteryManufacturer: string;
   Name: string;
@@ -27,8 +29,10 @@ interface BatteryDataTypes {
   Capacity: Energy;
 }
 
+type DataCapabilities = keyof BatteryDataTypes;
+
 export type UsageRecordingCapabilities =
-  | keyof MeasuringTypes
+  | MeasuringCapabilities
   | 'MinimumVoltage'
   | 'MaximumVoltage'
   | 'MinimumCurrent'
@@ -73,10 +77,10 @@ export class BatterySupplierBuilder {
   private readonly refresher: () => Promise<void>;
 
   private readonly measurers: {
-    [K in keyof MeasuringTypes]?: GetterById<MeasuringTypes[K]>;
+    [K in MeasuringCapabilities]?: GetterById<MeasuringTypes[K]>;
   };
   private readonly data: {
-    [K in keyof BatteryDataTypes]?: Accessor<BatteryDataTypes[K]>;
+    [K in DataCapabilities]?: Accessor<BatteryDataTypes[K]>;
   };
 
   private usage?: {
@@ -216,8 +220,8 @@ export class BatterySupplierBuilder {
         resseter: this.resetter,
       },
       {
-        measurers: Object.keys(this.measurers) as (keyof MeasuringTypes)[],
-        data: (Object.keys(this.data) as (keyof BatteryDataTypes)[]).map(
+        measurers: Object.keys(this.measurers) as MeasuringCapabilities[],
+        data: (Object.keys(this.data) as DataCapabilities[]).map(
           capability => ({
             capability,
             configurable: this.data[capability]?.setter !== undefined,
@@ -235,10 +239,10 @@ export class BatterySupplierBuilder {
 export interface BatterySupplier {
   refresher: () => Promise<void>;
   measurers: {
-    [K in keyof MeasuringTypes]?: GetterById<MeasuringTypes[K]>;
+    [K in MeasuringCapabilities]?: GetterById<MeasuringTypes[K]>;
   };
   data: {
-    [K in keyof BatteryDataTypes]?: Accessor<BatteryDataTypes[K]>;
+    [K in DataCapabilities]?: Accessor<BatteryDataTypes[K]>;
   };
   usage?: {
     recorded: ReadonlySet<UsageRecordingCapabilities>;
@@ -250,8 +254,8 @@ export interface BatterySupplier {
 }
 
 export interface BatterySupplierCapabilities {
-  measurers: (keyof MeasuringTypes)[];
-  data: {capability: keyof BatteryDataTypes; configurable: boolean}[];
+  measurers: MeasuringCapabilities[];
+  data: {capability: DataCapabilities; configurable: boolean}[];
   usage: UsageRecordingCapabilities[];
   connection: boolean;
   tracker: boolean;
