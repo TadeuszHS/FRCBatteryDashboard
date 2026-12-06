@@ -6,59 +6,14 @@ import {
   Time,
   Voltage,
 } from 'safe-units';
-import type {BatteryHealth, BatteryState} from '../../../shared/battery.d.ts';
-import type {UUID} from 'crypto';
-
-interface MeasuringTypes {
-  Temperature: Temperature;
-  Voltage: Voltage;
-  Current: ElectricCurrent;
-  Resistance: ElectricalResistance;
-  EffectiveCapacity: Energy;
-  StateOfCharge: Energy;
-  State: BatteryState;
-  Health: BatteryHealth | number;
-}
-
-export type MeasuringCapabilities = keyof MeasuringTypes;
-
-interface BatteryDataTypes {
-  BatteryManufacturer: string;
-  Name: string;
-  Age: Time;
-  Cycles: number;
-  Capacity: Energy;
-}
-
-export type DataCapabilities = keyof BatteryDataTypes;
-
-export type UsageRecordingCapabilities =
-  | MeasuringCapabilities
-  | 'MinimumVoltage'
-  | 'MaximumVoltage'
-  | 'MinimumCurrent'
-  | 'MaximumCurrent'
-  | 'MinimumResistance'
-  | 'MaximumResistance'
-  | 'DischargeTime';
-
-export interface UsageRecording {
-  temperature?: Record<number, Temperature>;
-  voltage?: Record<number, Voltage>;
-  current?: Record<number, ElectricCurrent>;
-  resistance?: Record<number, ElectricalResistance>;
-  effectiveCapacity?: Record<number, Energy>;
-  stateOfCharge?: Record<number, Energy>;
-  state?: Record<number, BatteryState>;
-  health?: Record<number, BatteryHealth | number>;
-  minimumVoltage?: Voltage;
-  maximumVoltage?: Voltage;
-  minimumCurrent?: ElectricCurrent;
-  maximumCurrent?: ElectricCurrent;
-  minimumResistance?: ElectricalResistance;
-  maximumResistance?: ElectricalResistance;
-  dischargeTime?: Time;
-}
+import type {BatteryHealth, BatteryState} from '../../../shared/shared.d.ts';
+import type {
+  BatterySupplierCapabilities,
+  DataCapabilities,
+  MeasuringCapabilities,
+  UsageRecordingCapabilities,
+} from './capabilities.d.ts';
+import type {BatteryData, Measuring, UsageRecording} from './ipc.d.ts';
 
 type Promisable<T> = T | PromiseLike<T>;
 export type GetterById<T> = (id: number) => Promisable<T>;
@@ -74,19 +29,36 @@ export type Accessor<T> = {
   setter?: SetterById<T>;
 };
 
+export interface BatterySupplier {
+  refresher: () => Promise<void>;
+  measurers: {
+    [K in MeasuringCapabilities]?: GetterById<Measuring[K]>;
+  };
+  data: {
+    [K in DataCapabilities]?: Accessor<BatteryData[K]>;
+  };
+  usage?: {
+    recorded: ReadonlySet<UsageRecordingCapabilities>;
+    getter: GetterById<Partial<UsageRecording>>;
+  };
+  connectionSubscriber?: ConnectionSubscriber;
+  tracker?: GetterById<string | undefined>;
+  resseter?: CallerById;
+}
+
 export class BatterySupplierBuilder {
   private readonly refresher: () => Promise<void>;
 
   private readonly measurers: {
-    [K in MeasuringCapabilities]?: GetterById<MeasuringTypes[K]>;
+    [K in MeasuringCapabilities]?: GetterById<Measuring[K]>;
   };
   private readonly data: {
-    [K in DataCapabilities]?: Accessor<BatteryDataTypes[K]>;
+    [K in DataCapabilities]?: Accessor<BatteryData[K]>;
   };
 
   private usage?: {
     recorded: ReadonlySet<UsageRecordingCapabilities>;
-    getter: GetterById<UsageRecording>;
+    getter: GetterById<Partial<UsageRecording>>;
   };
   private connectionSubscriber?: ConnectionSubscriber;
   private tracker?: GetterById<string | undefined>;
@@ -202,7 +174,7 @@ export class BatterySupplierBuilder {
 
   public usageRecording(
     recorded: ReadonlySet<UsageRecordingCapabilities>,
-    getter: GetterById<UsageRecording>,
+    getter: GetterById<Partial<UsageRecording>>,
   ): this {
     this.usage = {recorded, getter};
 
@@ -236,75 +208,3 @@ export class BatterySupplierBuilder {
     ];
   }
 }
-
-export interface BatterySupplier {
-  refresher: () => Promise<void>;
-  measurers: {
-    [K in MeasuringCapabilities]?: GetterById<MeasuringTypes[K]>;
-  };
-  data: {
-    [K in DataCapabilities]?: Accessor<BatteryDataTypes[K]>;
-  };
-  usage?: {
-    recorded: ReadonlySet<UsageRecordingCapabilities>;
-    getter: GetterById<UsageRecording>;
-  };
-  connectionSubscriber?: ConnectionSubscriber;
-  tracker?: GetterById<string | undefined>;
-  resseter?: CallerById;
-}
-
-export interface BatterySupplierCapabilities {
-  measurers: MeasuringCapabilities[];
-  data: {capability: DataCapabilities; configurable: boolean}[];
-  usage: UsageRecordingCapabilities[];
-  connection: boolean;
-  tracker: boolean;
-  resetter: boolean;
-}
-
-export type Gettable =
-  | MeasuringCapabilities
-  | DataCapabilities
-  | 'Connected'
-  | 'UsageRecording'
-  | 'Capabilities'
-  | 'SupplierInfo'
-  | Gettable[];
-
-export type Settable = DataCapabilities;
-export type SetRequest = {what: Settable; value: unknown};
-
-export type NotificationLevel = 'Info' | 'Warning' | 'Error';
-
-type UniqueIdentifier = {uid: UUID};
-type ResponseUniqueIdentifier = {respondingToUid: UUID};
-type SupplierRequestById = {id: number};
-
-export type SupplierRequest =
-  | ({kind: 'Refresh'} & UniqueIdentifier)
-  | ({
-      kind: 'Get';
-      what: Gettable;
-    } & SupplierRequestById &
-      UniqueIdentifier)
-  | ({kind: 'Set'; request: SetRequest[]} & SupplierRequestById &
-      UniqueIdentifier)
-  | (({kind: 'Reset'} & SupplierRequestById) & UniqueIdentifier);
-
-export type SupplierResponse =
-  | ({kind: 'Ok'} & UniqueIdentifier & ResponseUniqueIdentifier)
-  | ({kind: 'Response'; value: unknown} & UniqueIdentifier &
-      ResponseUniqueIdentifier)
-  | ({kind: 'Error'; message: string} & UniqueIdentifier &
-      ResponseUniqueIdentifier);
-
-export type SupplierNotify =
-  | ({kind: 'BatteryIdentify'; id: number} & UniqueIdentifier &
-      ResponseUniqueIdentifier)
-  | ({
-      kind: 'Message';
-      message: string;
-      level: NotificationLevel;
-    } & UniqueIdentifier &
-      ResponseUniqueIdentifier);
